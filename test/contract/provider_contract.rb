@@ -10,7 +10,7 @@ class ProviderContract < RealClientContract
 
     payload = @requests.fetch(0)
 
-    assert_equal "gpt-6.2-sol", payload["model"]
+    assert_equal "gpt-6.3-astra", payload["model"]
     assert_equal "Judge the answer\n\nAdditional instructions:\nBe precise", payload["instructions"]
     assert_equal 256, payload["max_output_tokens"]
     assert_equal "medium", payload.dig("reasoning", "effort")
@@ -82,7 +82,7 @@ class ProviderContract < RealClientContract
 
     payload = @requests.fetch(0)
 
-    assert_equal "gpt-6.2-sol", payload["model"]
+    assert_equal "gpt-6.3-astra", payload["model"]
     assert_equal "medium", payload["reasoning_effort"]
     assert_equal 256, payload["max_completion_tokens"]
     refute payload.key?("max_tokens")

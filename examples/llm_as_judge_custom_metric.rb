@@ -10,6 +10,7 @@ require "rubric_llm"
 
 warn "OPENAI_API_KEY is not set. If RubyLLM is not configured another way, judge calls will fail." unless ENV.key?("OPENAI_API_KEY")
 
+JUDGE_MODEL = ENV.fetch("RUBRIC_JUDGE_MODEL", "gpt-6.3-astra")
 EVALUATED_SYSTEM = "support-answer-generator-v1 (pre-generated answers)"
 
 question = "Can I return a backpack after using it on a trip?"
@@ -27,6 +28,11 @@ candidate_answers = [
 
 RubyLLM.configure do |config|
   config.openai_api_key = ENV.fetch("OPENAI_API_KEY", nil)
+end
+
+RubricLLM.configure do |config|
+  config.judge_model = JUDGE_MODEL
+  config.judge_provider = ENV.fetch("RUBRIC_JUDGE_PROVIDER", "openai").to_sym
 end
 
 class HelpfulSupportTone < RubricLLM::Metrics::Base
@@ -55,7 +61,7 @@ class HelpfulSupportTone < RubricLLM::Metrics::Base
   end
 end
 
-puts "Judge model: #{RubricLLM.config.judge_model}"
+puts "Judge model: #{JUDGE_MODEL}"
 puts "Reasoning effort: #{RubricLLM.config.thinking_effort || "provider default"}"
 puts "Evaluated system: #{EVALUATED_SYSTEM}"
 

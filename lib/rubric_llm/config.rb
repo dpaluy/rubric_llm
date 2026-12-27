@@ -2,7 +2,7 @@
 
 module RubricLLM
   class Config
-    DEFAULT_JUDGE_MODEL = "gpt-6.2-sol"
+    DEFAULT_JUDGE_MODEL = "gpt-6.3-astra"
     UNSET = Object.new.freeze
     private_constant :UNSET
 
@@ -30,7 +30,7 @@ module RubricLLM
       new
     end
 
-    # Resolve the default after configuration so changing judges doesn't carry Sol's effort over.
+    # Resolve implicit effort when read so it follows the configured judge.
     def thinking_effort
       return @thinking_effort unless @thinking_effort.equal?(UNSET)
 

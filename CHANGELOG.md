@@ -14,13 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Require RubyLLM `~> 2.3` (>= 2.3.0, < 3.0). Ruby 3.4 and later remain supported.
-- Change the default OpenAI judge from `gpt-4o` to [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) with `medium` reasoning effort. Other judges keep their provider defaults. Override effort with `thinking_effort` or `RUBRIC_THINKING_EFFORT`. Explicit `nil` leaves effort to the provider.
-- Omit temperature when RubyLLM marks the model as incompatible, including GPT-6.2 Sol. This applies even to an explicitly configured temperature.
+- Change the default OpenAI judge from `gpt-4o` to [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra) with `medium` reasoning effort. Other judges keep their provider defaults. Override effort with `thinking_effort` or `RUBRIC_THINKING_EFFORT`. Explicit `nil` leaves effort to the provider.
+- Omit temperature when RubyLLM marks the model as incompatible, including GPT-6.3 Astra. This applies even to an explicitly configured temperature.
 - Follow [RubyLLM 2.3's error handling](https://rubyllm.com/upgrading/#a-spent-quota-raises-paymentrequirederror). OpenAI's HTTP 429 `insufficient_quota` fails after one request. HTTP 408 and 520–524 now use both retry budgets alongside ordinary 429 rate limits, 500, 502–504, and 529.
 
 ### Upgrading
 
-- Review any explicit model pins before [OpenAI retires `gpt-4o` and `gpt-4.1` on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). Recheck score thresholds, latency, and cost when switching judges. Sol rejects `none` reasoning effort.
+- Review any explicit model pins before [OpenAI retires `gpt-4o` and `gpt-4.1` on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). Recheck score thresholds, latency, and cost when switching judges.
+- Check [GPT-6.3 Astra's supported reasoning efforts](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort). For `max`, use the Responses API. Chat Completions may reject that value.
 - If you persist chats with RubyLLM on Rails, follow the [RubyLLM upgrade steps](https://rubyllm.com/upgrading/) one minor version at a time.
 
 ## [0.9.0] - 2026-10-14

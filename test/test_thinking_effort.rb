@@ -5,7 +5,7 @@ require "test_helper"
 class TestThinkingEffort < Minitest::Test
   include TestSetup
 
-  def test_medium_effort_defaults_only_to_the_openai_sol_judge
+  def test_only_the_default_openai_judge_gets_medium_effort
     assert_equal :medium, RubricLLM::Config.new.thinking_effort
     assert_nil RubricLLM::Config.new(judge_model: "custom").thinking_effort
     assert_nil RubricLLM::Config.new(judge_provider: :openrouter).thinking_effort
@@ -17,7 +17,7 @@ class TestThinkingEffort < Minitest::Test
 
     assert_nil RubricLLM.config.thinking_effort
 
-    RubricLLM.configure { |config| config.judge_model = "gpt-6.2-sol" }
+    RubricLLM.configure { |config| config.judge_model = "gpt-6.3-astra" }
 
     assert_equal :medium, RubricLLM.config.thinking_effort
   end

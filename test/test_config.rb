@@ -19,7 +19,7 @@ class TestConfig < Minitest::Test
   def test_defaults
     config = RubricLLM::Config.new
 
-    assert_equal "gpt-6.2-sol", config.judge_model
+    assert_equal "gpt-6.3-astra", config.judge_model
     assert_equal :openai, config.judge_provider
     assert_in_delta 0.0, config.temperature
     assert_equal 4096, config.max_tokens
@@ -46,7 +46,7 @@ class TestConfig < Minitest::Test
     config = RubricLLM::Config.new
     hash = config.to_h
 
-    assert_equal "gpt-6.2-sol", hash[:judge_model]
+    assert_equal "gpt-6.3-astra", hash[:judge_model]
     assert_equal :openai, hash[:judge_provider]
   end
 
@@ -64,13 +64,13 @@ class TestConfig < Minitest::Test
     RubricLLM.configure { |c| c.judge_model = "custom" }
     RubricLLM.reset_configuration!
 
-    assert_equal "gpt-6.2-sol", RubricLLM.config.judge_model
+    assert_equal "gpt-6.3-astra", RubricLLM.config.judge_model
   end
 
   def test_from_env
     config = RubricLLM::Config.from_env
 
-    assert_equal "gpt-6.2-sol", config.judge_model
+    assert_equal "gpt-6.3-astra", config.judge_model
     assert_equal :openai, config.judge_provider
   end
 

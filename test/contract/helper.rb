@@ -9,7 +9,7 @@ require_relative "response_fixtures"
 class RealClientContract < Minitest::Test
   include ResponseFixtures
 
-  OPENAI_JUDGE = RubyLLM.models.find("gpt-6.2-sol", provider: :openai)
+  OPENAI_JUDGE = RubyLLM.models.find(RubricLLM::Config::DEFAULT_JUDGE_MODEL, provider: :openai)
   SETTINGS = {
     openai_api_key: "offline-openai", anthropic_api_key: "offline-anthropic", gemini_api_key: "offline-gemini",
     openai_api_base: "https://openai.invalid/v1", anthropic_api_base: "https://anthropic.invalid",

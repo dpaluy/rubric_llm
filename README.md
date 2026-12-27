@@ -36,13 +36,21 @@ RubricLLM uses its own judge, metrics, and reports. RubyLLM's `RubyLLM::Judge` a
 
 ## Quick Start
 
-Set `OPENAI_API_KEY` to use the default judge, [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) with medium reasoning effort. Each judge call sends the sample to OpenAI and can incur charges.
+Set `OPENAI_API_KEY` to use the default judge, [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra) with medium reasoning effort. Each judge call sends the sample to OpenAI and can incur charges.
+
+`RubyLLM.configure` sets the provider credentials. The optional `RubricLLM.configure` block below makes the judge settings explicit. Omit it to use environment variables and gem defaults.
 
 ```ruby
 require "rubric_llm"
 
-RubyLLM.configure do |c|
-  c.openai_api_key = ENV.fetch("OPENAI_API_KEY")
+RubyLLM.configure do |config|
+  config.openai_api_key = ENV.fetch("OPENAI_API_KEY")
+end
+
+RubricLLM.configure do |config|
+  config.judge_model = "gpt-6.3-astra"
+  config.judge_provider = :openai
+  config.thinking_effort = :medium
 end
 
 result = RubricLLM.evaluate(
@@ -66,18 +74,18 @@ Minitest assertions, see [examples/README.md](examples/README.md).
 
 ### Global
 
+Assigning a value in `RubricLLM.configure` overrides the corresponding environment variable. You can change just the reasoning effort and token budget while keeping the current judge.
+
 ```ruby
-RubricLLM.configure do |c|
-  c.judge_model = "gpt-6.2-sol"
-  c.judge_provider = :openai
-  c.thinking_effort = :medium
-  c.max_tokens = 4096
+RubricLLM.configure do |config|
+  config.thinking_effort = :high
+  config.max_tokens = 8192
 end
 ```
 
 `max_tokens` remains RubricLLM's public setting, and `RUBRIC_MAX_TOKENS` remains its environment variable. RubyLLM 2 maps this shared limit to the selected provider and protocol.
 
-RubricLLM omits `temperature` whenever RubyLLM marks it unsupported, even if you set a value. This includes [GPT-6.2 Sol on both OpenAI APIs](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra#update-api-and-model-parameters). For other models, the setting defaults to `RUBRIC_TEMPERATURE` or `0.0`. Use `temperature: nil` to omit it explicitly.
+RubricLLM omits `temperature` whenever RubyLLM marks it unsupported, even if you set a value. This includes GPT-6.3 Astra on both OpenAI APIs. For other models, the setting defaults to `RUBRIC_TEMPERATURE` or `0.0`. Use `temperature: nil` to omit it explicitly.
 
 RubyLLM 2 uses the OpenAI Responses protocol by default when the selected model supports it. For an OpenAI-compatible gateway that only accepts Chat Completions, configure RubyLLM before evaluating:
 
@@ -91,7 +99,9 @@ Structured output support depends on the selected provider and model. RubricLLM 
 
 ### Judge Reasoning Effort
 
-Set `thinking_effort` globally or per evaluation. The OpenAI `gpt-6.2-sol` judge defaults to `medium` and accepts `low`, `medium`, `high`, `xhigh`, and `max`. [Sol rejects `none`](https://developers.openai.com/api/docs/models/gpt-6.2-sol). Other judges leave effort to the provider unless you set it.
+Set `thinking_effort` globally or per evaluation. The OpenAI `gpt-6.3-astra` judge defaults to `medium`. Other judges leave effort to the provider unless you set it.
+
+For [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort), both OpenAI APIs support `low`, `medium`, `high`, and `xhigh`. Responses also supports `max`. Chat Completions may reject `max`, so use `xhigh` there.
 
 ```ruby
 RubricLLM.configure { |c| c.thinking_effort = :high }
@@ -112,10 +122,10 @@ All config fields can be set via environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RUBRIC_JUDGE_MODEL` | `gpt-6.2-sol` | Judge LLM model name |
+| `RUBRIC_JUDGE_MODEL` | `gpt-6.3-astra` | Judge LLM model name |
 | `RUBRIC_JUDGE_PROVIDER` | `openai` | RubyLLM provider |
-| `RUBRIC_TEMPERATURE` | `0.0` | Omitted for models that reject temperature, including Sol |
-| `RUBRIC_THINKING_EFFORT` | `medium` for OpenAI `gpt-6.2-sol`, otherwise unset | Judge reasoning effort |
+| `RUBRIC_TEMPERATURE` | `0.0` | Omitted for models that reject temperature, including GPT-6.3 Astra |
+| `RUBRIC_THINKING_EFFORT` | `medium` for OpenAI `gpt-6.3-astra`, otherwise unset | Judge reasoning effort |
 | `RUBRIC_MAX_TOKENS` | `4096` | Max response tokens |
 | `RUBRIC_MAX_RETRIES` | `2` | Max retries on transient failures |
 | `RUBRIC_RETRY_BASE_DELAY` | `1.0` | Base delay (seconds) for exponential backoff |
@@ -142,7 +152,7 @@ report = RubricLLM.evaluate_batch(dataset, config: custom)
 ```ruby
 # config/initializers/rubric_llm.rb
 RubricLLM.configure do |c|
-  c.judge_model = "gpt-6.2-sol"
+  c.judge_model = "gpt-6.3-astra"
   c.judge_provider = :openai
   c.thinking_effort = :medium
 end
@@ -263,7 +273,7 @@ report.to_json                        # returns JSON string
 Compare two models with statistical significance testing:
 
 ```ruby
-config_a = RubricLLM::Config.new(judge_model: "gpt-6.2-sol", judge_provider: :openai)
+config_a = RubricLLM::Config.new(judge_model: "gpt-6.3-astra", judge_provider: :openai)
 config_b = RubricLLM::Config.new(judge_model: "claude-sonnet-4-6", judge_provider: :anthropic)
 
 report_a = RubricLLM.evaluate_batch(dataset, config: config_a)

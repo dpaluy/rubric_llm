@@ -36,7 +36,7 @@ RubyLLM.configure do |config|
 end
 
 judge_config = RubricLLM::Config.new(
-  judge_model: "gpt-6.2-sol",
+  judge_model: "gpt-6.3-astra",
   judge_provider: :openai,
   thinking_effort: :medium
 )
@@ -48,10 +48,10 @@ Use `RubricLLM.configure { |config| ... }` for application-wide settings. Pass a
 
 | Setting | Environment variable | Default |
 | --- | --- | --- |
-| `judge_model` | `RUBRIC_JUDGE_MODEL` | `gpt-6.2-sol` |
+| `judge_model` | `RUBRIC_JUDGE_MODEL` | `gpt-6.3-astra` |
 | `judge_provider` | `RUBRIC_JUDGE_PROVIDER` | `openai` |
-| `temperature` | `RUBRIC_TEMPERATURE` | `0.0`, omitted for Sol |
-| `thinking_effort` | `RUBRIC_THINKING_EFFORT` | `:medium` for OpenAI `gpt-6.2-sol`, otherwise `nil` |
+| `temperature` | `RUBRIC_TEMPERATURE` | `0.0`, omitted for GPT-6.3 Astra |
+| `thinking_effort` | `RUBRIC_THINKING_EFFORT` | `:medium` for OpenAI `gpt-6.3-astra`, otherwise `nil` |
 | `max_tokens` | `RUBRIC_MAX_TOKENS` | `4096` |
 | `max_retries` | `RUBRIC_MAX_RETRIES` | `2` |
 | `retry_base_delay` | `RUBRIC_RETRY_BASE_DELAY` | `1.0` seconds |
@@ -62,8 +62,8 @@ Use `RubricLLM.configure { |config| ... }` for application-wide settings. Pass a
 - `thinking_effort` accepts a non-empty string or symbol. RubricLLM passes it to [RubyLLM's `with_thinking(effort: ...)`](https://rubyllm.com/thinking/). RubyLLM uses `reasoning.effort` for Responses and `reasoning_effort` for Chat Completions.
 - Supported values depend on the model and provider. Do not apply a universal list or silently substitute another effort.
 - An omitted setting reads `RUBRIC_THINKING_EFFORT`. Explicit `thinking_effort: nil` ignores that variable and leaves thinking controls unset. It does not disable reasoning.
-- [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) accepts `low`, `medium`, `high`, `xhigh`, and `max`. It rejects `none`. Boolean `false` is invalid for all judges.
-- RubricLLM omits temperature for models that RubyLLM marks as incompatible, including Sol. Use `temperature: nil` to omit it on other models. A temperature of zero does not guarantee repeatable scores.
+- [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort) accepts `low`, `medium`, `high`, and `xhigh` on both OpenAI APIs. Responses also supports `max`, which Chat Completions may reject. Boolean `false` is invalid for all judges.
+- RubricLLM omits temperature for models that RubyLLM marks as incompatible, including GPT-6.3 Astra. Use `temperature: nil` to omit it on other models. A temperature of zero does not guarantee repeatable scores.
 - Higher effort can increase cost and latency. Measure quality on the evaluation dataset rather than assuming improvement.
 - Some providers count reasoning tokens within `max_tokens`. Increase the limit if reasoning leaves insufficient space for the JSON score response.
 

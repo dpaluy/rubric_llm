@@ -31,7 +31,9 @@ The examples below use OpenAI through RubyLLM. Set an API key before running the
 export OPENAI_API_KEY=...
 ```
 
-Each script passes `OPENAI_API_KEY` to RubyLLM and prints the active judge and reasoning effort. By default, the judge is OpenAI's [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) with `medium` effort. To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command line.
+Each script passes `OPENAI_API_KEY` to `RubyLLM.configure` and selects the judge in `RubricLLM.configure`. The default judge is OpenAI's [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra) with `medium` effort. The scripts print the active model and effort.
+
+To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command line.
 
 ```bash
 RUBRIC_THINKING_EFFORT=low bundle exec ruby examples/llm_as_judge_rag.rb
@@ -47,7 +49,7 @@ RubyLLM.configure do |config|
 end
 ```
 
-RubricLLM omits temperature for Sol. Reasoning tokens count toward the response budget, so increase `RUBRIC_MAX_TOKENS` if the judge runs out of room for its JSON response. See [judge configuration](../README.md#configuration) for model-specific controls and structured output support.
+RubricLLM omits temperature for GPT-6.3 Astra. Reasoning tokens count toward the response budget, so increase `RUBRIC_MAX_TOKENS` if the judge runs out of room for its JSON response. See [judge configuration](../README.md#configuration) for model-specific controls and structured output support.
 
 ## Judge vs Evaluated Model
 
@@ -81,7 +83,7 @@ bundle exec ruby examples/llm_as_judge_rag.rb
 What it does:
 
 - Evaluates two pre-generated answers to the same RAG question.
-- Uses `gpt-6.2-sol` with medium reasoning effort by default.
+- Uses `gpt-6.3-astra` with medium reasoning effort by default.
 - Labels the evaluated system as `acme-rag-v1`, but does not call that system.
 - Sends each candidate answer through `faithfulness` and `correctness`.
 - Prints each candidate's answer, per-metric scores, overall score, pass/review decision, and any judge-call errors.
