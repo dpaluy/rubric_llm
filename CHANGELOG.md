@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Require RubyLLM `~> 2.3` (>= 2.3.0, < 3.0). Ruby 3.4 and later remain supported.
+- Follow [RubyLLM 2.3's error handling](https://rubyllm.com/upgrading/#a-spent-quota-raises-paymentrequirederror). OpenAI's HTTP 429 `insufficient_quota` fails after one request. Ordinary rate limits and gateway errors (HTTP 408 and 520–524) use both retry budgets.
+
 ## [0.9.0] - 2026-10-14
 
 ### Changed

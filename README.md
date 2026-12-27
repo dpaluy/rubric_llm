@@ -8,32 +8,33 @@ Lightweight LLM evaluation framework for Ruby, inspired by [DeepEval](https://gi
 
 Provider-agnostic evaluation with pluggable metrics, statistical A/B comparison, and test framework integration: no Rails, no ActiveRecord, no UI. Works anywhere Ruby runs.
 
-RubricLLM 0.9.0 requires RubyLLM `~> 2.1`, `>= 2.1.1` (>= 2.1.1, < 3.0) and Ruby 3.4 or later. Applications that use RubyLLM 1.x should stay on RubricLLM `0.5.x`.
+The development version of RubricLLM requires RubyLLM `~> 2.3` (>= 2.3.0, < 3.0) and Ruby 3.4 or later. Applications that use RubyLLM 1.x should stay on RubricLLM `0.5.x`.
 
 ## Installation
 
-Update both gem constraints together:
+If your application persists chats with RubyLLM, check the [Rails upgrade steps](#rails-setup) before updating.
+
+To use RubyLLM 2.3 with the current RubricLLM release, set both constraints in your Gemfile.
 
 ```ruby
 gem "rubric_llm", "~> 0.9.0"
-gem "ruby_llm", "~> 2.1", ">= 2.1.1"
+gem "ruby_llm", "~> 2.3"
 ```
 
-Then resolve both gems together:
+Then update both gems together.
 
 ```bash
 bundle update rubric_llm ruby_llm
 ```
 
-If the application still has a RubyLLM 1.x constraint, update both constraints before running Bundler. RubyLLM 2.1.1 or later is required: it fixes a fresh-install Faraday dependency resolution problem in 2.1.0.
-
-RubyLLM 2.1's `RubyLLM::Judge` and `RubyLLM::Evaluation` are separate upstream APIs. RubricLLM keeps its own judge, metrics, and reports; this upgrade does not switch evaluation engines.
-
-Or install directly:
+For a direct install with RubyGems, install RubyLLM first.
 
 ```bash
+gem install ruby_llm --version "~> 2.3"
 gem install rubric_llm --version 0.9.0
 ```
+
+RubricLLM uses its own judge, metrics, and reports. RubyLLM's `RubyLLM::Judge` and `RubyLLM::Evaluation` are separate APIs.
 
 ## Quick Start
 
@@ -131,6 +132,8 @@ All config fields can be set via environment variables:
 | `RUBRIC_RETRY_BASE_DELAY` | `1.0` | Base delay (seconds) for exponential backoff |
 | `RUBRIC_CONCURRENCY` | `1` | Thread pool size for batch evaluation |
 
+RubyLLM 2.3 [warns about deprecated models](https://rubyllm.com/upgrading/#deprecated-models-log-a-warning). Its model registry lists January 14, 2027 as the shutdown date for the default OpenAI judge, `gpt-4o`. Set `RUBRIC_JUDGE_MODEL` or `config.judge_model` to a supported model before then.
+
 ```ruby
 # Reads all RUBRIC_* env vars automatically
 config = RubricLLM::Config.from_env
@@ -155,13 +158,13 @@ RubricLLM.configure do |c|
 end
 ```
 
-RubricLLM has no Rails models or database migrations. If the application also uses RubyLLM's Rails persistence, follow RubyLLM's [upgrade guide](https://rubyllm.com/upgrading/) and run its migrations separately.
+RubricLLM has no Rails models or database migrations. If your application uses RubyLLM's Rails persistence, upgrade one release at a time. From RubyLLM 2.1, complete the [2.2 upgrade](https://github.com/crmne/ruby_llm/blob/v2.2.3/docs/_reference/upgrading.md) before following the [2.3 upgrade guide](https://rubyllm.com/upgrading/). Each release includes only its own migration generator.
 
 ### Retries
 
-RubyLLM transport retries and RubricLLM judge retries remain separate. With RubyLLM's default `config.max_retries = 3` and RubricLLM's default `max_retries: 2`, one retryable metric failure can produce up to `(3 + 1) * (2 + 1) = 12` HTTP attempts. Set `RUBRIC_MAX_RETRIES` and `RUBRIC_RETRY_BASE_DELAY` for RubricLLM's layer, and set RubyLLM's `config.max_retries` and related transport settings for its layer. RubricLLM does not combine or redesign these retry layers. RubyLLM 2.1 reuses transport connections for matching settings, including across RubricLLM's outer retries; this does not change the HTTP attempt budgets or share judge conversation history.
+RubyLLM transport retries and RubricLLM judge retries remain separate. With RubyLLM's default `config.max_retries = 3` and RubricLLM's default `max_retries: 2`, one retryable metric failure can produce up to `(3 + 1) * (2 + 1) = 12` HTTP attempts. Set `RUBRIC_MAX_RETRIES` and `RUBRIC_RETRY_BASE_DELAY` for RubricLLM's layer, and set RubyLLM's `config.max_retries` and related transport settings for its layer. RubyLLM reuses connections across retries without sharing judge conversation history.
 
-RubyLLM classifies OpenAI's HTTP 429 `insufficient_quota` response as a rate-limit error, so an exhausted account uses both retry budgets and their delays before the error is returned.
+RubyLLM 2.3 treats OpenAI's HTTP 429 `insufficient_quota` as a [payment error](https://rubyllm.com/upgrading/#a-spent-quota-raises-paymentrequirederror). Both layers stop after the first request. Ordinary rate limits and [gateway errors](https://rubyllm.com/upgrading/#gateway-statuses-raise-serviceunavailableerror) (HTTP 408 and 520–524) use both retry budgets.
 
 ## Metrics
 
@@ -428,7 +431,7 @@ Deep dives live in the [project wiki](https://github.com/dpaluy/rubric_llm/wiki)
 ## Requirements
 
 - Ruby >= 3.4
-- [ruby_llm](https://github.com/crmne/ruby_llm) >= 2.1.1, < 3.0 for the current development version
+- [ruby_llm](https://rubygems.org/gems/ruby_llm) >= 2.3.0, < 3.0 for the current development version
 - An API key for your chosen LLM provider (set via RubyLLM configuration)
 
 ## Contributing

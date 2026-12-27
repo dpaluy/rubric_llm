@@ -23,16 +23,7 @@ Install dependencies from the project root:
 bundle install
 ```
 
-These examples target RubricLLM `0.6.0.rc1` with RubyLLM `2.0.0.rc1`. To add the release candidate to another Bundler application, add both exact prerelease constraints before resolving:
-
-```ruby
-gem "rubric_llm", "0.6.0.rc1"
-gem "ruby_llm", "2.0.0.rc1"
-```
-
-Then run `bundle update rubric_llm ruby_llm`. RubyLLM's upstream pin command is `bundle add ruby_llm --version 2.0.0.rc1`; update an existing RubyLLM 1.x constraint at the same time.
-
-This prerelease supports RubyLLM 2 only. Applications using RubyLLM 1.x should stay on RubricLLM `0.5.x`.
+These examples use RubyLLM `~> 2.3`. To run them in another application, follow the [installation instructions](../README.md#installation).
 
 The examples below use OpenAI through RubyLLM. Set an API key before running them:
 
@@ -51,7 +42,7 @@ RubyLLM.configure do |config|
 end
 ```
 
-RubricLLM keeps `max_tokens` as its public setting. An omitted temperature reads `RUBRIC_TEMPERATURE`, defaulting to `0.0`; before 0.6.0.rc1, `temperature: nil` selected that value, and now it omits temperature from the provider request. Provider and model support for structured output varies, so RubricLLM validates JSON scores locally when RubyLLM does not report schema support. See the [RubyLLM 2.0 upgrade guide](https://rubyllm.com/next/upgrading/) for provider and protocol details.
+RubricLLM keeps `max_tokens` as its public setting. An omitted temperature reads `RUBRIC_TEMPERATURE` and defaults to `0.0`. An explicit `temperature: nil` omits temperature from the provider request. Provider and model support for structured output varies, so RubricLLM validates JSON scores locally when RubyLLM does not report schema support. See the [RubyLLM upgrade guide](https://rubyllm.com/upgrading/) for upgrade details.
 
 ## Judge vs Evaluated Model
 
