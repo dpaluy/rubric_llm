@@ -10,10 +10,11 @@ class ProviderContract < RealClientContract
 
     payload = @requests.fetch(0)
 
-    assert_equal "gpt-4o", payload["model"]
+    assert_equal "gpt-6.2-sol", payload["model"]
     assert_equal "Judge the answer\n\nAdditional instructions:\nBe precise", payload["instructions"]
     assert_equal 256, payload["max_output_tokens"]
-    assert_in_delta(0.0, payload["temperature"])
+    assert_equal "medium", payload.dig("reasoning", "effort")
+    refute payload.key?("temperature")
     assert_equal "Test answer", payload.dig("input", 0, "content")
     assert_schema payload.dig("text", "format")
     assert_equal 1, @connections.size
@@ -43,9 +44,32 @@ class ProviderContract < RealClientContract
     end
   end
 
+  def test_openai_responses_respects_effort_overrides_and_omits_unsupported_temperature
+    stub_response
+    judge_call(thinking_effort: :high, temperature: 0.7)
+
+    assert_equal "high", @requests.fetch(0).dig("reasoning", "effort")
+    refute @requests.fetch(0).key?("temperature")
+  end
+
+  def test_openai_responses_leaves_explicit_nil_effort_to_the_provider
+    stub_response
+    judge_call(thinking_effort: nil)
+
+    refute @requests.fetch(0).key?("reasoning")
+  end
+
+  def test_openai_responses_preserves_temperature_and_omits_effort_for_another_model
+    stub_response
+    judge_call(judge_model: "offline-text")
+
+    assert_in_delta(0.0, @requests.fetch(0).fetch("temperature"))
+    refute @requests.fetch(0).key?("reasoning")
+  end
+
   def test_openai_responses_omits_explicit_nil_temperature
     stub_response
-    judge_call(temperature: nil)
+    judge_call(judge_model: "offline-text", temperature: nil)
 
     refute @requests.fetch(0).key?("temperature")
   end
@@ -54,11 +78,12 @@ class ProviderContract < RealClientContract
     RubyLLM.config.openai_protocol = :chat_completions
     stub_response(path: "https://openai.invalid/v1/chat/completions", protocol: :chat_completions)
 
-    assert_in_delta(0.9, judge_call(temperature: nil).fetch("score"))
+    assert_in_delta(0.9, judge_call.fetch("score"))
 
     payload = @requests.fetch(0)
 
-    assert_equal "gpt-4o", payload["model"]
+    assert_equal "gpt-6.2-sol", payload["model"]
+    assert_equal "medium", payload["reasoning_effort"]
     assert_equal 256, payload["max_completion_tokens"]
     refute payload.key?("max_tokens")
     refute payload.key?("temperature")
@@ -71,9 +96,21 @@ class ProviderContract < RealClientContract
   def test_chat_completions_preserves_numeric_temperature
     RubyLLM.config.openai_protocol = :chat_completions
     stub_response(path: "https://openai.invalid/v1/chat/completions", protocol: :chat_completions)
-    judge_call(temperature: 0.7)
+    judge_call(judge_model: "offline-text", temperature: 0.7)
 
     assert_in_delta(0.7, @requests.fetch(0).fetch("temperature"))
+  end
+
+  def test_chat_completions_uses_environment_effort_unless_explicitly_unset
+    RubyLLM.config.openai_protocol = :chat_completions
+    ENV["RUBRIC_THINKING_EFFORT"] = "low"
+    2.times { stub_response(path: "https://openai.invalid/v1/chat/completions", protocol: :chat_completions) }
+
+    judge_call
+    judge_call(thinking_effort: nil)
+
+    assert_equal "low", @requests.fetch(0)["reasoning_effort"]
+    refute @requests.fetch(1).key?("reasoning_effort")
   end
 
   def test_anthropic_request_and_validated_score

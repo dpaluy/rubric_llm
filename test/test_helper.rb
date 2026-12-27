@@ -3,16 +3,16 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "json"
 require "rubric_llm"
-require "ruby_llm/chat"
 require "minitest/autorun"
 
 # Stub for RubyLLM chat that returns predictable JSON responses.
 module RubyLLMStub
   class FakeModel
-    attr_reader :capabilities
+    attr_reader :capabilities, :metadata
 
-    def initialize(capabilities: ["structured_output"])
+    def initialize(capabilities: ["structured_output"], metadata: {})
       @capabilities = capabilities.map(&:to_s)
+      @metadata = metadata
     end
 
     def supports?(capability)
@@ -110,11 +110,13 @@ RubyLLM.singleton_class.prepend(RubyLLMStub)
 
 module TestSetup
   def setup
+    @config_env = ENV.keys.grep(/\ARUBRIC_/).to_h { |key| [key, ENV.delete(key)] }
     RubyLLMStub.reset!
     RubricLLM.reset_configuration!
   end
 
   def teardown
+    ENV.update(@config_env)
     RubyLLMStub.reset!
     RubricLLM.reset_configuration!
   end

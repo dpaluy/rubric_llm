@@ -2,14 +2,19 @@
 
 module RubricLLM
   class Config
+    DEFAULT_JUDGE_MODEL = "gpt-6.2-sol"
+    UNSET = Object.new.freeze
+    private_constant :UNSET
+
     attr_accessor :judge_model, :judge_provider, :temperature, :max_tokens, :custom_prompt,
-                  :max_retries, :retry_base_delay, :concurrency, :thinking_effort
+                  :max_retries, :retry_base_delay, :concurrency
+    attr_writer :thinking_effort
 
     def initialize(judge_model: nil, judge_provider: nil, # rubocop:disable Metrics/ParameterLists
                    temperature: Float(ENV.fetch("RUBRIC_TEMPERATURE", "0.0")), max_tokens: nil,
                    custom_prompt: nil, max_retries: nil, retry_base_delay: nil, concurrency: nil, validate: false,
-                   thinking_effort: ENV.fetch("RUBRIC_THINKING_EFFORT", nil))
-      @judge_model = judge_model || ENV.fetch("RUBRIC_JUDGE_MODEL", "gpt-4o")
+                   thinking_effort: ENV.fetch("RUBRIC_THINKING_EFFORT", UNSET))
+      @judge_model = judge_model || ENV.fetch("RUBRIC_JUDGE_MODEL", DEFAULT_JUDGE_MODEL)
       @judge_provider = (judge_provider || ENV.fetch("RUBRIC_JUDGE_PROVIDER", "openai")).to_sym
       @temperature = temperature
       @thinking_effort = thinking_effort
@@ -23,6 +28,13 @@ module RubricLLM
 
     def self.from_env
       new
+    end
+
+    # Resolve the default after configuration so changing judges doesn't carry Sol's effort over.
+    def thinking_effort
+      return @thinking_effort unless @thinking_effort.equal?(UNSET)
+
+      :medium if judge_provider == :openai && judge_model == DEFAULT_JUDGE_MODEL
     end
 
     def validate!

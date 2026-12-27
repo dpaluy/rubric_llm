@@ -13,17 +13,11 @@ require "rubric_llm"
 
 warn "OPENAI_API_KEY is not set. If RubyLLM is not configured another way, judge calls will fail." unless ENV.key?("OPENAI_API_KEY")
 
-JUDGE_MODEL = "gpt-4.1"
 BASELINE_SYSTEM = "acme-rag-v1 (pre-generated baseline outputs)"
 CANDIDATE_SYSTEM = "acme-rag-v2 (pre-generated candidate outputs)"
 
 RubyLLM.configure do |config|
   config.openai_api_key = ENV.fetch("OPENAI_API_KEY", nil)
-end
-
-RubricLLM.configure do |config|
-  config.judge_model = JUDGE_MODEL
-  config.judge_provider = :openai
 end
 
 metrics = [
@@ -72,7 +66,8 @@ baseline_report = RubricLLM.evaluate_batch(baseline_dataset, metrics:, concurren
 candidate_report = RubricLLM.evaluate_batch(candidate_dataset, metrics:, concurrency: 2)
 comparison = RubricLLM.compare(baseline_report, candidate_report)
 
-puts "Judge model: #{JUDGE_MODEL}"
+puts "Judge model: #{RubricLLM.config.judge_model}"
+puts "Reasoning effort: #{RubricLLM.config.thinking_effort || "provider default"}"
 puts "Baseline evaluated system: #{BASELINE_SYSTEM}"
 puts "Candidate evaluated system: #{CANDIDATE_SYSTEM}"
 
