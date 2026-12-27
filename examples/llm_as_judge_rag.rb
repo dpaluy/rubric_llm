@@ -23,6 +23,10 @@ end
 RubricLLM.configure do |config|
   config.judge_model = JUDGE_MODEL
   config.judge_provider = ENV.fetch("RUBRIC_JUDGE_PROVIDER", "openai").to_sym
+
+  if config.judge_provider == :openai && config.judge_model == RubricLLM::Config::DEFAULT_JUDGE_MODEL
+    config.thinking_effort = ENV.fetch("RUBRIC_THINKING_EFFORT", :medium)
+  end
 end
 
 EVALUATION_METRICS = [
@@ -83,9 +87,12 @@ candidate_answers.each do |candidate|
 
   puts "\n#{candidate.fetch(:id)}"
   puts "answer: #{answer}"
-  puts "overall:      #{format_score(result.overall)}"
-  puts "faithfulness: #{format_score(result.faithfulness)}"
-  puts "correctness:  #{format_score(result.correctness)}"
+  puts "overall: #{format_score(result.overall)}"
+  result.scores.each do |metric, score|
+    puts "#{metric}: #{format_score(score)}"
+    reasoning = result.details.dig(metric, :reasoning)
+    puts "  reasoning: #{reasoning}" if reasoning
+  end
   puts result.pass?(threshold: 0.8) ? "decision: pass" : "decision: review"
   print_metric_errors(result)
 end

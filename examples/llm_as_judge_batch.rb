@@ -21,6 +21,10 @@ end
 RubricLLM.configure do |config|
   config.judge_model = JUDGE_MODEL
   config.judge_provider = ENV.fetch("RUBRIC_JUDGE_PROVIDER", "openai").to_sym
+
+  if config.judge_provider == :openai && config.judge_model == RubricLLM::Config::DEFAULT_JUDGE_MODEL
+    config.thinking_effort = ENV.fetch("RUBRIC_THINKING_EFFORT", :medium)
+  end
 end
 
 metrics = [
@@ -107,6 +111,9 @@ puts "\nFailures below #{format("%.2f", FAILURE_THRESHOLD)}:"
 report.failures(threshold: FAILURE_THRESHOLD).each do |result|
   puts "- #{result.sample[:question]}"
   puts "  scores: #{score_summary(result)}"
+  result.details.each do |metric, details|
+    puts "  #{metric} reasoning: #{details[:reasoning]}" if details[:reasoning]
+  end
 end
 
 puts "\nWorst sample:"

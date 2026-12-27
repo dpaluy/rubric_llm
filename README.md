@@ -14,13 +14,16 @@ RubricLLM 0.10 requires [RubyLLM `~> 2.3`](https://rubygems.org/gems/ruby_llm/ve
 
 If your application persists chats with RubyLLM, check the [Rails upgrade steps](#rails-setup) before updating.
 
-Add RubricLLM to your Gemfile and run `bundle install`.
+The quick start configures RubyLLM directly. Add both gems to your Gemfile and run `bundle install`.
 
 ```ruby
 gem "rubric_llm", "~> 0.10.0"
+gem "ruby_llm", "~> 2.3"
 ```
 
-When upgrading an existing application, update any direct RubyLLM constraint to allow 2.3, then run the following command.
+RubricLLM already depends on RubyLLM, so applications that only use RubricLLM can omit the second line.
+
+When upgrading an existing application, update the version constraints above and run the following command.
 
 ```bash
 bundle update rubric_llm ruby_llm

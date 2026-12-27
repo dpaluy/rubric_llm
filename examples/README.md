@@ -23,7 +23,12 @@ Install dependencies from the project root:
 bundle install
 ```
 
-These examples use RubricLLM 0.10 and RubyLLM `~> 2.3`. To run them in another application, follow the [installation instructions](../README.md#installation).
+To run the examples in another application, add both gems to its Gemfile and follow the [installation instructions](../README.md#installation).
+
+```ruby
+gem "rubric_llm", "~> 0.10.0"
+gem "ruby_llm", "~> 2.3"
+```
 
 The examples below use OpenAI through RubyLLM. Set an API key before running them:
 
@@ -31,7 +36,15 @@ The examples below use OpenAI through RubyLLM. Set an API key before running the
 export OPENAI_API_KEY=...
 ```
 
-Each script passes `OPENAI_API_KEY` to `RubyLLM.configure` and selects the judge in `RubricLLM.configure`. The default judge is OpenAI's [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra) with `medium` effort. The scripts print the active model and effort.
+Each script passes `OPENAI_API_KEY` to `RubyLLM.configure` and prints the active judge and reasoning effort. For OpenAI's [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra), the judge settings are equivalent to this block.
+
+```ruby
+RubricLLM.configure do |config|
+  config.judge_model = "gpt-6.3-astra"
+  config.judge_provider = :openai
+  config.thinking_effort = ENV.fetch("RUBRIC_THINKING_EFFORT", :medium)
+end
+```
 
 To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command line.
 
@@ -39,7 +52,7 @@ To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command l
 RUBRIC_THINKING_EFFORT=low bundle exec ruby examples/llm_as_judge_rag.rb
 ```
 
-The scripts respect `RUBRIC_JUDGE_MODEL` and `RUBRIC_JUDGE_PROVIDER`. Check any existing overrides and configure credentials for the selected provider before running them.
+The scripts also respect `RUBRIC_JUDGE_MODEL` and `RUBRIC_JUDGE_PROVIDER`. Other judges use their provider's default effort unless you set `RUBRIC_THINKING_EFFORT`. Configure credentials for the selected provider before running them.
 
 RubyLLM 2 uses OpenAI Responses by default. For an OpenAI-compatible gateway that only accepts Chat Completions, add this to the RubyLLM configuration in the example:
 
@@ -86,7 +99,14 @@ What it does:
 - Uses `gpt-6.3-astra` with medium reasoning effort by default.
 - Labels the evaluated system as `acme-rag-v1`, but does not call that system.
 - Sends each candidate answer through `faithfulness` and `correctness`.
-- Prints each candidate's answer, per-metric scores, overall score, pass/review decision, and any judge-call errors.
+- Prints each candidate's answer, each metric's score and explanation, the overall score, the pass/review decision, and any judge-call errors.
+
+`thinking_effort` controls how much reasoning the judge uses. To read the judge's brief explanation of a score, use the metric's `:reasoning` field.
+
+```ruby
+puts result.details.dig(:faithfulness, :reasoning)
+puts result.details.dig(:correctness, :reasoning)
+```
 
 The candidate inputs are stored as an array:
 
@@ -255,12 +275,14 @@ Sample results:
    answer: It uses recycled nylon ripstop for the shell and recycled polyester for the lining.
 ```
 
-The failures section repeats only the samples that did not pass:
+The failures section shows the judge's explanation for each scored metric on samples that did not pass.
 
 ```text
 Failures below 0.80:
 - Can the Acme Trail Pack be machine-washed?
   scores: overall=0.00 (faithfulness=0.00, correctness=0.00)
+  faithfulness reasoning: The care instructions explicitly rule out machine washing and tumble drying.
+  correctness reasoning: The answer recommends both methods that the reference says to avoid.
 ```
 
 In that case, `overall=0.00` means the answer scored `0.00` for both metrics:

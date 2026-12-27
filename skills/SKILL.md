@@ -22,11 +22,12 @@ Judge calls send data to the selected provider and can incur charges. Do not run
 This guide targets RubricLLM 0.10.x with RubyLLM 2.3 or later in the 2.x series and Ruby 3.4 or later. Applications on RubyLLM 1.x should stay on RubricLLM 0.5.x until they upgrade.
 
 ```ruby
-# Gemfile
+# Gemfile of the application using RubricLLM
 gem "rubric_llm", "~> 0.10.0"
+gem "ruby_llm", "~> 2.3"
 ```
 
-Configure provider credentials through RubyLLM, not RubricLLM. Reuse the application's credential setup.
+RubricLLM installs RubyLLM as a dependency. The example lists both gems because the application configures RubyLLM directly. Reuse the application's existing provider credentials.
 
 ```ruby
 require "rubric_llm"
