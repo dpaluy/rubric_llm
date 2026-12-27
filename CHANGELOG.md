@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support [Ruby 4.1.0](https://www.ruby-lang.org/en/news/2026/12/25/ruby-4-1-0-released/) and test Ruby 4.1 in CI alongside 3.4 and 4.0.
+
 ### Changed
 
 - Require RubyLLM `~> 2.3` (>= 2.3.0, < 3.0). Ruby 3.4 and later remain supported.

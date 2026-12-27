@@ -430,7 +430,7 @@ Deep dives live in the [project wiki](https://github.com/dpaluy/rubric_llm/wiki)
 
 ## Requirements
 
-- Ruby >= 3.4
+- Ruby >= 3.4. CI tests Ruby 3.4, 4.0, and 4.1.
 - [ruby_llm](https://rubygems.org/gems/ruby_llm) >= 2.3.0, < 3.0 for the current development version
 - An API key for your chosen LLM provider (set via RubyLLM configuration)
 
