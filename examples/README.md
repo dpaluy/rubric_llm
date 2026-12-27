@@ -23,7 +23,7 @@ Install dependencies from the project root:
 bundle install
 ```
 
-These examples use RubyLLM `~> 2.3`. To run them in another application, follow the [installation instructions](../README.md#installation).
+These examples use RubricLLM 0.10 and RubyLLM `~> 2.3`. To run them in another application, follow the [installation instructions](../README.md#installation).
 
 The examples below use OpenAI through RubyLLM. Set an API key before running them:
 
@@ -31,8 +31,13 @@ The examples below use OpenAI through RubyLLM. Set an API key before running the
 export OPENAI_API_KEY=...
 ```
 
-Each script also wires `OPENAI_API_KEY` into `RubyLLM.configure(openai_api_key:)`, because RubyLLM expects provider keys on its
-own configuration object.
+Each script passes `OPENAI_API_KEY` to RubyLLM and prints the active judge and reasoning effort. By default, the judge is OpenAI's [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) with `medium` effort. To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command line.
+
+```bash
+RUBRIC_THINKING_EFFORT=low bundle exec ruby examples/llm_as_judge_rag.rb
+```
+
+The scripts respect `RUBRIC_JUDGE_MODEL` and `RUBRIC_JUDGE_PROVIDER`. Check any existing overrides and configure credentials for the selected provider before running them.
 
 RubyLLM 2 uses OpenAI Responses by default. For an OpenAI-compatible gateway that only accepts Chat Completions, add this to the RubyLLM configuration in the example:
 
@@ -42,14 +47,14 @@ RubyLLM.configure do |config|
 end
 ```
 
-RubricLLM keeps `max_tokens` as its public setting. An omitted temperature reads `RUBRIC_TEMPERATURE` and defaults to `0.0`. An explicit `temperature: nil` omits temperature from the provider request. Provider and model support for structured output varies, so RubricLLM validates JSON scores locally when RubyLLM does not report schema support. See the [RubyLLM upgrade guide](https://rubyllm.com/upgrading/) for upgrade details.
+RubricLLM omits temperature for Sol. Reasoning tokens count toward the response budget, so increase `RUBRIC_MAX_TOKENS` if the judge runs out of room for its JSON response. See [judge configuration](../README.md#configuration) for model-specific controls and structured output support.
 
 ## Judge vs Evaluated Model
 
 RubricLLM does not call the model being evaluated. It scores answers that your app, prompt, model, or RAG pipeline already
 produced.
 
-- **Judge model**: the model configured in `RubricLLM.configure`, for example `gpt-4.1`. This model reads the question,
+- **Judge model**: the model selected by `RubricLLM.config.judge_model`. This model reads the question,
   answer, context, and ground truth, then returns scores.
 - **Evaluated model/system**: the model, prompt, or application pipeline that produced the candidate answer. In these examples,
   evaluated answers are pre-generated candidate outputs; RubricLLM decides which ones pass or need review.
@@ -76,7 +81,7 @@ bundle exec ruby examples/llm_as_judge_rag.rb
 What it does:
 
 - Evaluates two pre-generated answers to the same RAG question.
-- Uses `gpt-4.1` as the judge model.
+- Uses `gpt-6.2-sol` with medium reasoning effort by default.
 - Labels the evaluated system as `acme-rag-v1`, but does not call that system.
 - Sends each candidate answer through `faithfulness` and `correctness`.
 - Prints each candidate's answer, per-metric scores, overall score, pass/review decision, and any judge-call errors.

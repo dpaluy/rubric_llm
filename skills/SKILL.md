@@ -19,12 +19,11 @@ Judge calls send data to the selected provider and can incur charges. Do not run
 
 ## Install and configure
 
-This guide targets RubricLLM 0.9.x with RubyLLM 2.3 or later in the 2.x series and Ruby 3.4 or later. Thinking effort requires RubricLLM 0.7.0 or later. Check the installed version before using it. Applications on RubyLLM 1.x must remain on RubricLLM 0.5.x unless an upgrade is authorized.
+This guide targets RubricLLM 0.10.x with RubyLLM 2.3 or later in the 2.x series and Ruby 3.4 or later. Applications on RubyLLM 1.x should stay on RubricLLM 0.5.x until they upgrade.
 
 ```ruby
 # Gemfile
-gem "rubric_llm", "~> 0.9.0"
-gem "ruby_llm", "~> 2.3"
+gem "rubric_llm", "~> 0.10.0"
 ```
 
 Configure provider credentials through RubyLLM, not RubricLLM. Reuse the application's credential setup.
@@ -37,35 +36,34 @@ RubyLLM.configure do |config|
 end
 
 judge_config = RubricLLM::Config.new(
-  judge_model: "gpt-6-astra",
+  judge_model: "gpt-6.2-sol",
   judge_provider: :openai,
-  temperature: nil,
-  thinking_effort: :high
+  thinking_effort: :medium
 )
 ```
 
-This is a reasoning-model example, not a required model or effort. Confirm model availability and supported controls with the provider. Set the provider explicitly when changing providers.
+When upgrading from 0.9, check for explicit `gpt-4o` and `gpt-4.1` pins. [OpenAI retires both models on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). Recheck score thresholds, latency, and cost on representative samples after changing judges.
 
-Use `RubricLLM.configure { |config| ... }` for application-wide settings. Pass a `RubricLLM::Config` as `config:` for individual or batch evaluations. A new `Config` reads its own defaults and environment variables; it does not copy global configuration. To copy the global settings, use `RubricLLM::Config.new(**RubricLLM.config.to_h)`.
+Use `RubricLLM.configure { |config| ... }` for application-wide settings. Pass a `RubricLLM::Config` as `config:` for individual or batch evaluations. A new `Config` reads its own defaults and environment variables. Use `RubricLLM.config.dup` to copy the global settings while preserving model-dependent defaults. Set the provider explicitly when changing providers.
 
 | Setting | Environment variable | Default |
 | --- | --- | --- |
-| `judge_model` | `RUBRIC_JUDGE_MODEL` | `gpt-4o` |
+| `judge_model` | `RUBRIC_JUDGE_MODEL` | `gpt-6.2-sol` |
 | `judge_provider` | `RUBRIC_JUDGE_PROVIDER` | `openai` |
-| `temperature` | `RUBRIC_TEMPERATURE` | `0.0` |
-| `thinking_effort` | `RUBRIC_THINKING_EFFORT` | `nil` |
+| `temperature` | `RUBRIC_TEMPERATURE` | `0.0`, omitted for Sol |
+| `thinking_effort` | `RUBRIC_THINKING_EFFORT` | `:medium` for OpenAI `gpt-6.2-sol`, otherwise `nil` |
 | `max_tokens` | `RUBRIC_MAX_TOKENS` | `4096` |
 | `max_retries` | `RUBRIC_MAX_RETRIES` | `2` |
 | `retry_base_delay` | `RUBRIC_RETRY_BASE_DELAY` | `1.0` seconds |
 | `concurrency` | `RUBRIC_CONCURRENCY` | `1` |
 
-### Thinking effort and token limits
+### Reasoning effort and token limits
 
-- `thinking_effort` accepts a non-empty string or symbol. RubricLLM passes it to RubyLLM's `with_thinking(effort: ...)` without translating the value.
+- `thinking_effort` accepts a non-empty string or symbol. RubricLLM passes it to [RubyLLM's `with_thinking(effort: ...)`](https://rubyllm.com/thinking/). RubyLLM uses `reasoning.effort` for Responses and `reasoning_effort` for Chat Completions.
 - Supported values depend on the model and provider. Do not apply a universal list or silently substitute another effort.
 - An omitted setting reads `RUBRIC_THINKING_EFFORT`. Explicit `thinking_effort: nil` ignores that variable and leaves thinking controls unset. It does not disable reasoning.
-- Use `:none` only for models that support it. Boolean `false` is not a valid RubricLLM effort.
-- Explicit `temperature: nil` leaves temperature unset in the provider request. A temperature of zero does not guarantee repeatable scores.
+- [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) accepts `low`, `medium`, `high`, `xhigh`, and `max`. It rejects `none`. Boolean `false` is invalid for all judges.
+- RubricLLM omits temperature for models that RubyLLM marks as incompatible, including Sol. Use `temperature: nil` to omit it on other models. A temperature of zero does not guarantee repeatable scores.
 - Higher effort can increase cost and latency. Measure quality on the evaluation dataset rather than assuming improvement.
 - Some providers count reasoning tokens within `max_tokens`. Increase the limit if reasoning leaves insufficient space for the JSON score response.
 

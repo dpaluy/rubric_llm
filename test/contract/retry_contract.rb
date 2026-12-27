@@ -3,7 +3,7 @@
 require_relative "helper"
 
 class RetryContract < RealClientContract
-  [408, 429, 500, 503, *(520..524), 529].each do |status|
+  [408, 429, 500, *(502..504), *(520..524), 529].each do |status|
     define_method("test_http_#{status}_recovers_within_transport_retry") do
       RubyLLM.config.max_retries = 1
       stub_response(status:, error: "temporary fixture failure")
