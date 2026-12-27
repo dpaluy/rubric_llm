@@ -1,180 +1,75 @@
 ---
 name: rubric-llm
-description: Use RubricLLM to evaluate LLM answers and RAG systems in Ruby, configure judge models and thinking effort, measure retrieval quality, compare evaluation reports, and add quality assertions to tests.
+description: Use RubricLLM to evaluate LLM and RAG answers, compare systems, score retrieval, or write Ruby test assertions.
 ---
 
-# RubricLLM Usage
+# RubricLLM
 
-## Choose the evaluation
+For offline retrieval scoring, pass ranked and relevant document IDs to `RubricLLM.evaluate_retrieval(retrieved:, relevant:).precision_at_k(5)`.
 
-RubricLLM scores supplied answers. It does not generate candidate answers or retrieve documents.
+## Configure the judge
 
-1. Inspect the application's gem versions and existing RubyLLM configuration.
-2. Select metrics for the available question, answer, context, and reference answer.
-3. Configure the judge separately from the model that generates answers.
-4. Evaluate a small representative dataset before increasing concurrency or reasoning effort.
-5. Check errors and missing scores before interpreting averages or pass/fail results.
-
-Judge calls send data to the selected provider and can incur charges. Do not run live evaluations without permission. Keep credentials in environment variables or the application's secret store. Do not commit sensitive prompts, answers, or reports.
-
-## Install and configure
-
-This guide targets RubricLLM 0.10.x with RubyLLM 2.3 or later in the 2.x series and Ruby 3.4 or later. Applications on RubyLLM 1.x should stay on RubricLLM 0.5.x until they upgrade.
-
-```ruby
-# Gemfile of the application using RubricLLM
-gem "rubric_llm", "~> 0.10.0"
-gem "ruby_llm", "~> 2.3"
-```
-
-RubricLLM installs RubyLLM as a dependency. The example lists both gems because the application configures RubyLLM directly. Reuse the application's existing provider credentials.
+Reuse the application's RubyLLM credentials. Ask before live calls, which send samples to the provider and may incur charges.
 
 ```ruby
 require "rubric_llm"
 
-RubyLLM.configure do |config|
-  config.openai_api_key = ENV.fetch("OPENAI_API_KEY")
+RubricLLM.configure do |config|
+  config.judge_model = "gpt-6.3-astra"
+  config.judge_provider = :openai
+  config.thinking_effort = :medium
 end
-
-judge_config = RubricLLM::Config.new(
-  judge_model: "gpt-6.3-astra",
-  judge_provider: :openai,
-  thinking_effort: :medium
-)
 ```
 
-When upgrading from 0.9, check for explicit `gpt-4o` and `gpt-4.1` pins. [OpenAI retires both models on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). Recheck score thresholds, latency, and cost on representative samples after changing judges.
+Omit `thinking_effort` to use `RUBRIC_THINKING_EFFORT`. If unset, only OpenAI's `gpt-6.3-astra` defaults to `:medium`. Set `nil` to let the provider choose.
 
-Use `RubricLLM.configure { |config| ... }` for application-wide settings. Pass a `RubricLLM::Config` as `config:` for individual or batch evaluations. A new `Config` reads its own defaults and environment variables. Use `RubricLLM.config.dup` to copy the global settings while preserving model-dependent defaults. Set the provider explicitly when changing providers.
+For a single evaluation, customize `RubricLLM.config.dup` and pass it as `config:`.
 
-| Setting | Environment variable | Default |
+## Score an answer
+
+Pass `question:` and `answer:` for every sample. Required `context:` must be non-empty. Omitting `metrics:` runs all six metrics.
+
+| Class in `RubricLLM::Metrics` | What it checks | Extra input |
 | --- | --- | --- |
-| `judge_model` | `RUBRIC_JUDGE_MODEL` | `gpt-6.3-astra` |
-| `judge_provider` | `RUBRIC_JUDGE_PROVIDER` | `openai` |
-| `temperature` | `RUBRIC_TEMPERATURE` | `0.0`, omitted for GPT-6.3 Astra |
-| `thinking_effort` | `RUBRIC_THINKING_EFFORT` | `:medium` for OpenAI `gpt-6.3-astra`, otherwise `nil` |
-| `max_tokens` | `RUBRIC_MAX_TOKENS` | `4096` |
-| `max_retries` | `RUBRIC_MAX_RETRIES` | `2` |
-| `retry_base_delay` | `RUBRIC_RETRY_BASE_DELAY` | `1.0` seconds |
-| `concurrency` | `RUBRIC_CONCURRENCY` | `1` |
-
-### Reasoning effort and token limits
-
-- `thinking_effort` accepts a non-empty string or symbol. RubricLLM passes it to [RubyLLM's `with_thinking(effort: ...)`](https://rubyllm.com/thinking/). RubyLLM uses `reasoning.effort` for Responses and `reasoning_effort` for Chat Completions.
-- Supported values depend on the model and provider. Do not apply a universal list or silently substitute another effort.
-- An omitted setting reads `RUBRIC_THINKING_EFFORT`. Explicit `thinking_effort: nil` ignores that variable and leaves thinking controls unset. It does not disable reasoning.
-- [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort) accepts `low`, `medium`, `high`, and `xhigh` on both OpenAI APIs. Responses also supports `max`, which Chat Completions may reject. Boolean `false` is invalid for all judges.
-- RubricLLM omits temperature for models that RubyLLM marks as incompatible, including GPT-6.3 Astra. Use `temperature: nil` to omit it on other models. A temperature of zero does not guarantee repeatable scores.
-- Higher effort can increase cost and latency. Measure quality on the evaluation dataset rather than assuming improvement.
-- Some providers count reasoning tokens within `max_tokens`. Increase the limit if reasoning leaves insufficient space for the JSON score response.
-
-RubyLLM 2 selects the OpenAI Responses protocol for supported models. For a gateway that only supports Chat Completions, configure `RubyLLM.configure { |config| config.openai_protocol = :chat_completions }`.
-
-## Select metrics and score answers
-
-All judge scores are between 0.0 and 1.0, with higher scores indicating better results. Pass metric classes, not names, in `metrics:`.
-
-| Class under `RubricLLM::Metrics` | Purpose | Required evaluation data |
-| --- | --- | --- |
-| `Relevance` | Answer addresses the question | Question and answer |
-| `Faithfulness` | Answer claims are supported by context | Answer and non-empty context |
-| `Correctness` | Answer matches a reference | Answer and ground truth |
-| `FactualAccuracy` | Answer has no factual discrepancies from a reference | Answer and ground truth |
-| `ContextPrecision` | Retrieved chunks are relevant | Question and non-empty context |
-| `ContextRecall` | Retrieved chunks cover reference facts | Non-empty context and ground truth |
-
-`evaluate` requires `question:` and `answer:` even when a metric does not use both. If `metrics:` is omitted, all six default metrics run; metrics without required data can return nil scores. Prefer an explicit metric list when data is limited.
+| `Relevance` | Answer addresses the question | None |
+| `Faithfulness` | Fraction of answer claims supported by context | `context` |
+| `Correctness` | Agreement with the reference, including completeness | `ground_truth` |
+| `FactualAccuracy` | Contradictions with the reference, ignoring omissions | `ground_truth` |
+| `ContextPrecision` | Fraction of retrieved chunks relevant to the question | `context` |
+| `ContextRecall` | Fraction of reference facts covered by context | `context`, `ground_truth` |
 
 ```ruby
 result = RubricLLM.evaluate(
-  question: "What is Ruby?",
-  answer: "Ruby is a programming language.",
-  context: ["Ruby is a programming language."],
-  ground_truth: "A programming language.",
-  metrics: [RubricLLM::Metrics::Faithfulness, RubricLLM::Metrics::Correctness],
-  config: judge_config
+  question: "How long is the warranty?",
+  answer: "Two years.",
+  context: ["The warranty lasts 24 months."],
+  ground_truth: "24 months",
+  metrics: [RubricLLM::Metrics::Faithfulness, RubricLLM::Metrics::Correctness]
 )
 
 raise "Evaluation failed: #{result.errors}" unless result.valid?
-raise "Missing metric score" if result.scores.values.any?(&:nil?)
+raise "Missing metric score" if result.scores.value?(nil)
 
-result.scores
-result.details
-result.overall
-result.pass?(threshold: 0.8)
+puts result.scores
+puts result.details.dig(:correctness, :reasoning)
+puts result.pass?(threshold: 0.8) ? "Pass" : "Review"
 ```
 
-`overall` averages only non-nil scores and returns nil if none exist. `valid?` checks reported errors, not score completeness. `pass?` requires no reported errors and an overall score at or above the threshold; it does not require every metric to pass. Check each required score separately when that is the acceptance rule.
+`pass?` requires no errors and applies the threshold to `overall`, the mean of available scores. Check `result.scores` individually when every metric must pass.
 
-Judge failures during `evaluate` become nil metric scores with errors in `result.errors` and `result.details`. Do not treat them as low-quality answers or successful evaluations. Configuration errors can raise. RubricLLM retries selected transient judge failures; RubyLLM has its own retry layer, so combined request counts can exceed `max_retries`.
+## Compare systems
 
-Use `custom_prompt:` on `evaluate` or `evaluate_batch` for additional judge instructions. Do not include secrets in those instructions.
-
-## Batch evaluation and comparison
-
-```ruby
-dataset = [
-  { question: "What is Ruby?", answer: "A programming language.",
-    ground_truth: "A programming language." }
-]
-
-report = RubricLLM.evaluate_batch(
-  dataset,
-  metrics: [RubricLLM::Metrics::Correctness],
-  config: judge_config,
-  concurrency: 1
-)
-puts report.summary
-report.failures(threshold: 0.8)
-report.worst(3)
-```
-
-Each sample must have a non-nil question and answer. Increase concurrency only within provider rate limits and the approved spend. Export with `report.export_json(path)` or `report.export_csv(path)` only to an approved destination.
-
-To compare candidate systems, generate answers for the same questions with each system, then evaluate both datasets with the same judge configuration, metrics, and reference data. Changing only `judge_model` compares judges, not answer-generating systems.
-
-```ruby
-comparison = RubricLLM.compare(report_a, report_b)
-puts comparison.summary
-comparison.significant_improvements
-comparison.significant_regressions
-```
-
-Reports pair by `sample[:question]`, not array position. Use stable, preferably unique questions. Unmatched questions and excess duplicates are dropped with warnings. Significance uses Holm-Bonferroni-adjusted p-values. Small datasets and statistical significance alone do not establish practical quality improvements.
-
-## Retrieval metrics without a judge
-
-Use document identifiers to evaluate retrieval directly. No provider key or LLM call is required.
-
-```ruby
-retrieval = RubricLLM.evaluate_retrieval(
-  retrieved: ["doc_a", "doc_b", "doc_c"],
-  relevant: ["doc_a", "doc_c"]
-)
-retrieval.precision_at_k(3)
-retrieval.recall_at_k(3)
-retrieval.mrr
-retrieval.ndcg
-retrieval.hit_rate
-```
+1. Run `RubricLLM.evaluate_batch(dataset, metrics:)` for each system with the same judge, metrics, questions, and references.
+2. Inspect each report's `failures(threshold: 0.8)`.
+3. Read score changes and adjusted p-values in `RubricLLM.compare(baseline, candidate).summary`. Reports pair by question text and drop unmatched samples.
 
 ## Tests and custom metrics
 
-For Minitest, require `rubric_llm/minitest` and include `RubricLLM::Assertions`:
+| Framework | Require | Include | Example |
+| --- | --- | --- | --- |
+| Minitest | `rubric_llm/minitest` | `RubricLLM::Assertions` | `assert_faithful answer, context` |
+| RSpec | `rubric_llm/rspec` | `RubricLLM::RSpecMatchers` | `expect(answer).to be_correct_for(ground_truth)` |
 
-```ruby
-assert_faithful answer, context, threshold: 0.8, config: judge_config
-assert_correct answer, ground_truth, threshold: 0.9, config: judge_config
-assert_relevant question, answer, config: judge_config
-refute_hallucination answer, context, config: judge_config
-```
+Both call the judge. Stub it in unit tests. This repo provides `RubyLLMStub` in `test/test_helper.rb`.
 
-Faithfulness and hallucination assertions require non-empty context. These assertions call the judge unless stubbed. Keep unit tests offline; in this repository, use `RubyLLMStub` from `test/test_helper.rb`. That stub is not part of the installed gem. Run live quality checks separately with explicit authorization.
-
-For RSpec, require `rubric_llm/rspec` and include `RubricLLM::RSpecMatchers`. Matchers include `be_faithful_to(context)`, `be_correct_for(ground_truth)`, `be_relevant_to(question)`, and `hallucinate_from(context)`.
-
-Custom metrics subclass `RubricLLM::Metrics::Base`, implement `call`, and return `{ score: numeric_score, details: {} }`. Use `judge_eval(system_prompt:, user_prompt:)` for judged metrics; its response must contain a numeric `score` between 0.0 and 1.0. Prefer deterministic checks when no judge is needed.
-
-## References
-
-Consult the repository README and `examples/` for complete workflows. Verify version-sensitive provider behavior against the [RubyLLM documentation](https://rubyllm.com/) and the provider's documentation. Do not assume a model supports every reasoning level, temperature, or structured-output option.
+For a [custom metric](../examples/llm_as_judge_custom_metric.rb), subclass `RubricLLM::Metrics::Base` and implement `call` returning `{ score:, details: }` with a score between 0 and 1.
