@@ -58,8 +58,6 @@ class TestJudgeContract < Minitest::Test
     assert_equal 1, chat.call_count
   end
 
-  # A contract violation is deterministic at the default temperature of 0.0,
-  # so retrying it only spends tokens to get the same bad response.
   def test_call_does_not_retry_judge_contract_failures
     chat = RubyLLMStub::FakeChat.new(response_content: "This is not JSON")
     RubyLLMStub.fake_chat = chat

@@ -18,8 +18,8 @@ Gem::Specification.new do |spec|
 
   spec.metadata["rubygems_mfa_required"] = "true"
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = spec.homepage
-  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
+  spec.metadata["source_code_uri"] = "#{spec.homepage}/tree/v#{spec.version}"
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
   spec.metadata["documentation_uri"] = "https://rubydoc.info/gems/rubric_llm"
 
   gemspec = File.basename(__FILE__)
@@ -38,5 +38,5 @@ Gem::Specification.new do |spec|
   spec.extra_rdoc_files = Dir["README.md", "CHANGELOG.md", "LICENSE.txt"]
 
   spec.add_dependency "csv"
-  spec.add_dependency "ruby_llm", "~> 2.1", ">= 2.1.1"
+  spec.add_dependency "ruby_llm", "~> 2.3"
 end

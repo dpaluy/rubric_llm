@@ -3,7 +3,7 @@
 require_relative "helper"
 
 class RetryContract < RealClientContract
-  [429, 500, 503, 529].each do |status|
+  [408, 429, 500, *(502..504), *(520..524), 529].each do |status|
     define_method("test_http_#{status}_recovers_within_transport_retry") do
       RubyLLM.config.max_retries = 1
       stub_response(status:, error: "temporary fixture failure")
@@ -53,9 +53,7 @@ class RetryContract < RealClientContract
     end
   end
 
-  # RubyLLM 2.1 still classifies OpenAI's HTTP 429 quota response as RateLimitError.
-  # Preserve this existing retry behavior, including the bounded attempt count.
-  def test_429_insufficient_quota_retains_upstream_retry_classification
+  def test_429_insufficient_quota_does_not_retry_at_either_layer
     RubyLLM.config.max_retries = 1
     @stubs.post("https://openai.invalid/v1/responses") do |env|
       @requests << JSON.parse(env.body)
@@ -65,8 +63,9 @@ class RetryContract < RealClientContract
     end
     error = assert_raises(RubricLLM::JudgeError) { judge_call(max_retries: 2) }
 
+    assert_instance_of RubyLLM::PaymentRequiredError, error.cause
     assert_includes error.message, "You exceeded your current quota"
-    assert_equal 6, @requests.size
+    assert_equal 1, @requests.size
     assert_equal 1, @connections.size
   end
 

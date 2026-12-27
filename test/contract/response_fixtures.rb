@@ -12,7 +12,7 @@ module ResponseFixtures
 
   def responses_body(content)
     {
-      id: "resp_offline", model: "gpt-4o", status: "completed",
+      id: "resp_offline", model: "gpt-6.3-astra", status: "completed",
       output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: content }] }],
       usage: { input_tokens: 10, output_tokens: 5 }
     }
@@ -20,7 +20,7 @@ module ResponseFixtures
 
   def chat_completions_body(content)
     {
-      id: "chatcmpl_offline", model: "gpt-4o",
+      id: "chatcmpl_offline", model: "gpt-6.3-astra",
       choices: [{ message: { role: "assistant", content: }, finish_reason: "stop" }],
       usage: { prompt_tokens: 10, completion_tokens: 5 }
     }

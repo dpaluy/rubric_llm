@@ -50,7 +50,7 @@ module RubricLLM
       begin
         attempts += 1
         chat = RubyLLM.chat(model: config.judge_model, provider: config.judge_provider)
-        chat.with_temperature(config.temperature)
+        chat.with_temperature(config.temperature) unless chat.model.metadata[:temperature] == false
         chat.with_max_output_tokens(config.max_tokens)
         chat.with_thinking(effort: config.thinking_effort) unless config.thinking_effort.nil?
         apply_response_schema(chat)

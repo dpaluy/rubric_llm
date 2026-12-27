@@ -3,16 +3,16 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "json"
 require "rubric_llm"
-require "ruby_llm/chat"
 require "minitest/autorun"
 
 # Stub for RubyLLM chat that returns predictable JSON responses.
 module RubyLLMStub
   class FakeModel
-    attr_reader :capabilities
+    attr_reader :capabilities, :metadata
 
-    def initialize(capabilities: ["structured_output"])
+    def initialize(capabilities: ["structured_output"], metadata: {})
       @capabilities = capabilities.map(&:to_s)
+      @metadata = metadata
     end
 
     def supports?(capability)
@@ -80,45 +80,43 @@ module RubyLLMStub
       self
     end
 
-    # Match RubyLLM's public method signature for the stub contract check.
+    # Match RubyLLM's public signatures even for options the judge leaves unset.
     def with_thinking(enabled = true, **options) # rubocop:disable Style/OptionalBooleanParameter
       @last_thinking = { enabled:, **options }
       self
     end
 
-    def with_schema(schema)
-      @last_schema = schema
+    def with_schema(schema = nil, validate: nil, retries: 1, **json_schema) # rubocop:disable Lint/UnusedMethodArgument
+      @last_schema = json_schema.empty? ? schema : json_schema
       self
     end
   end
 
-  def self.chat(*, **, &)
-    @fake_chat || FakeChat.new
+  def chat(...)
+    RubyLLMStub.fake_chat || FakeChat.new
   end
 
-  def self.fake_chat=(chat)
-    @fake_chat = chat
-  end
+  class << self
+    attr_accessor :fake_chat
 
-  def self.reset!
-    @fake_chat = nil
+    def reset!
+      self.fake_chat = nil
+    end
   end
 end
 
-# Keep a handle on the real RubyLLM so tests can name its error classes.
-RubyLLMReal = RubyLLM if defined?(RubyLLM) && RubyLLM != RubyLLMStub
-
-# Replace RubyLLM with our stub for all tests
-Object.send(:remove_const, :RubyLLM) if defined?(RubyLLM) && RubyLLM != RubyLLMStub
-RubyLLM = RubyLLMStub
+# RubyLLM errors read RubyLLM.config, so stub only the chat entry point.
+RubyLLM.singleton_class.prepend(RubyLLMStub)
 
 module TestSetup
   def setup
+    @config_env = ENV.keys.grep(/\ARUBRIC_/).to_h { |key| [key, ENV.delete(key)] }
     RubyLLMStub.reset!
     RubricLLM.reset_configuration!
   end
 
   def teardown
+    ENV.update(@config_env)
     RubyLLMStub.reset!
     RubricLLM.reset_configuration!
   end

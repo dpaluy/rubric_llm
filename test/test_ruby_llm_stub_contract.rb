@@ -26,7 +26,7 @@ class TestRubyLLMStubContract < Minitest::Test
     response_content=
   ].freeze
 
-  def test_stub_chat_matches_preloaded_real_chat
+  def test_stub_chat_matches_real_chat
     assert_empty contract_errors
   end
 
@@ -42,6 +42,10 @@ class TestRubyLLMStubContract < Minitest::Test
 
   def test_guard_detects_an_unsupported_keyword
     stub_class = Class.new(RubyLLMStub::FakeChat) do
+      def ask(message = nil, attachments: nil, &)
+        super(message, with: attachments, &)
+      end
+
       def with_instructions(instructions, append: false, replace: nil)
         @probe_arguments = [instructions, append, replace]
         self
@@ -50,12 +54,13 @@ class TestRubyLLMStubContract < Minitest::Test
 
     errors = contract_errors(stub_class:)
 
+    assert_includes errors, "parameters differ for ask"
     assert_includes errors, "parameters differ for with_instructions"
   end
 
   private
 
-  def contract_errors(stub_class: RubyLLMStub::FakeChat, real_class: RubyLLMReal::Chat)
+  def contract_errors(stub_class: RubyLLMStub::FakeChat, real_class: RubyLLM::Chat)
     errors = []
     real_methods = real_class.public_instance_methods
     stub_methods = stub_class.public_instance_methods(false) - TEST_ONLY_METHODS
@@ -65,7 +70,7 @@ class TestRubyLLMStubContract < Minitest::Test
         errors << "stub is missing client method #{method_name}"
       elsif !real_class.public_method_defined?(method_name)
         errors << "real client is missing client method #{method_name}"
-      elsif stub_class.instance_method(method_name).parameters != real_class.instance_method(method_name).parameters
+      elsif stub_class.instance_method(method_name).parameters != client_parameters(real_class.instance_method(method_name))
         errors << "parameters differ for #{method_name}"
       end
     end
@@ -75,5 +80,11 @@ class TestRubyLLMStubContract < Minitest::Test
     end
 
     errors
+  end
+
+  # RubyLLM 2.3 wraps Chat#ask in modules that forward every argument.
+  def client_parameters(method)
+    method = method.super_method while method.super_method && method.parameters.map(&:first) == %i[rest keyrest block]
+    method.parameters
   end
 end

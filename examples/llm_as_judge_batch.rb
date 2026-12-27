@@ -10,7 +10,7 @@ require "rubric_llm"
 
 warn "OPENAI_API_KEY is not set. If RubyLLM is not configured another way, judge calls will fail." unless ENV.key?("OPENAI_API_KEY")
 
-JUDGE_MODEL = "gpt-4.1"
+JUDGE_MODEL = ENV.fetch("RUBRIC_JUDGE_MODEL", "gpt-6.3-astra")
 EVALUATED_SYSTEM = "acme-rag-v1 (pre-generated batch outputs)"
 FAILURE_THRESHOLD = 0.8
 
@@ -20,7 +20,11 @@ end
 
 RubricLLM.configure do |config|
   config.judge_model = JUDGE_MODEL
-  config.judge_provider = :openai
+  config.judge_provider = ENV.fetch("RUBRIC_JUDGE_PROVIDER", "openai").to_sym
+
+  if config.judge_provider == :openai && config.judge_model == RubricLLM::Config::DEFAULT_JUDGE_MODEL
+    config.thinking_effort = ENV.fetch("RUBRIC_THINKING_EFFORT", :medium)
+  end
 end
 
 metrics = [
@@ -83,6 +87,7 @@ dataset = [
 report = RubricLLM.evaluate_batch(dataset, metrics:, concurrency: 2)
 
 puts "Judge model: #{JUDGE_MODEL}"
+puts "Reasoning effort: #{RubricLLM.config.thinking_effort || "provider default"}"
 puts "Evaluated system: #{EVALUATED_SYSTEM}"
 puts
 puts report.summary
@@ -106,6 +111,9 @@ puts "\nFailures below #{format("%.2f", FAILURE_THRESHOLD)}:"
 report.failures(threshold: FAILURE_THRESHOLD).each do |result|
   puts "- #{result.sample[:question]}"
   puts "  scores: #{score_summary(result)}"
+  result.details.each do |metric, details|
+    puts "  #{metric} reasoning: #{details[:reasoning]}" if details[:reasoning]
+  end
 end
 
 puts "\nWorst sample:"

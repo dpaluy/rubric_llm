@@ -5,10 +5,21 @@ require "test_helper"
 class TestThinkingEffort < Minitest::Test
   include TestSetup
 
-  def test_defaults_to_nil
-    with_thinking_effort_env(nil) do
-      assert_nil RubricLLM::Config.new.thinking_effort
-    end
+  def test_only_the_default_openai_judge_gets_medium_effort
+    assert_equal :medium, RubricLLM::Config.new.thinking_effort
+    assert_nil RubricLLM::Config.new(judge_model: "custom").thinking_effort
+    assert_nil RubricLLM::Config.new(judge_provider: :openrouter).thinking_effort
+  end
+
+  def test_configure_recomputes_implicit_effort_when_the_judge_changes
+    RubricLLM.configure { |config| config.max_tokens = 8192 }
+    RubricLLM.configure { |config| config.judge_model = "custom" }
+
+    assert_nil RubricLLM.config.thinking_effort
+
+    RubricLLM.configure { |config| config.judge_model = "gpt-6.3-astra" }
+
+    assert_equal :medium, RubricLLM.config.thinking_effort
   end
 
   def test_reads_environment

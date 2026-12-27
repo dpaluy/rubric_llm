@@ -23,16 +23,12 @@ Install dependencies from the project root:
 bundle install
 ```
 
-These examples target RubricLLM `0.6.0.rc1` with RubyLLM `2.0.0.rc1`. To add the release candidate to another Bundler application, add both exact prerelease constraints before resolving:
+To run the examples in another application, add both gems to its Gemfile and follow the [installation instructions](../README.md#installation).
 
 ```ruby
-gem "rubric_llm", "0.6.0.rc1"
-gem "ruby_llm", "2.0.0.rc1"
+gem "rubric_llm", "~> 0.10.0"
+gem "ruby_llm", "~> 2.3"
 ```
-
-Then run `bundle update rubric_llm ruby_llm`. RubyLLM's upstream pin command is `bundle add ruby_llm --version 2.0.0.rc1`; update an existing RubyLLM 1.x constraint at the same time.
-
-This prerelease supports RubyLLM 2 only. Applications using RubyLLM 1.x should stay on RubricLLM `0.5.x`.
 
 The examples below use OpenAI through RubyLLM. Set an API key before running them:
 
@@ -40,8 +36,23 @@ The examples below use OpenAI through RubyLLM. Set an API key before running the
 export OPENAI_API_KEY=...
 ```
 
-Each script also wires `OPENAI_API_KEY` into `RubyLLM.configure(openai_api_key:)`, because RubyLLM expects provider keys on its
-own configuration object.
+Each script passes `OPENAI_API_KEY` to `RubyLLM.configure` and prints the active judge and reasoning effort. For OpenAI's [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra), the judge settings are equivalent to this block.
+
+```ruby
+RubricLLM.configure do |config|
+  config.judge_model = "gpt-6.3-astra"
+  config.judge_provider = :openai
+  config.thinking_effort = ENV.fetch("RUBRIC_THINKING_EFFORT", :medium)
+end
+```
+
+To try a lower effort for one run, set `RUBRIC_THINKING_EFFORT` on the command line.
+
+```bash
+RUBRIC_THINKING_EFFORT=low bundle exec ruby examples/llm_as_judge_rag.rb
+```
+
+The scripts also respect `RUBRIC_JUDGE_MODEL` and `RUBRIC_JUDGE_PROVIDER`. Other judges use their provider's default effort unless you set `RUBRIC_THINKING_EFFORT`. Configure credentials for the selected provider before running them.
 
 RubyLLM 2 uses OpenAI Responses by default. For an OpenAI-compatible gateway that only accepts Chat Completions, add this to the RubyLLM configuration in the example:
 
@@ -51,14 +62,14 @@ RubyLLM.configure do |config|
 end
 ```
 
-RubricLLM keeps `max_tokens` as its public setting. An omitted temperature reads `RUBRIC_TEMPERATURE`, defaulting to `0.0`; before 0.6.0.rc1, `temperature: nil` selected that value, and now it omits temperature from the provider request. Provider and model support for structured output varies, so RubricLLM validates JSON scores locally when RubyLLM does not report schema support. See the [RubyLLM 2.0 upgrade guide](https://rubyllm.com/next/upgrading/) for provider and protocol details.
+RubricLLM omits temperature for GPT-6.3 Astra. Reasoning tokens count toward the response budget, so increase `RUBRIC_MAX_TOKENS` if the judge runs out of room for its JSON response. See [judge configuration](../README.md#configuration) for model-specific controls and structured output support.
 
 ## Judge vs Evaluated Model
 
 RubricLLM does not call the model being evaluated. It scores answers that your app, prompt, model, or RAG pipeline already
 produced.
 
-- **Judge model**: the model configured in `RubricLLM.configure`, for example `gpt-4.1`. This model reads the question,
+- **Judge model**: the model selected by `RubricLLM.config.judge_model`. This model reads the question,
   answer, context, and ground truth, then returns scores.
 - **Evaluated model/system**: the model, prompt, or application pipeline that produced the candidate answer. In these examples,
   evaluated answers are pre-generated candidate outputs; RubricLLM decides which ones pass or need review.
@@ -85,10 +96,17 @@ bundle exec ruby examples/llm_as_judge_rag.rb
 What it does:
 
 - Evaluates two pre-generated answers to the same RAG question.
-- Uses `gpt-4.1` as the judge model.
+- Uses `gpt-6.3-astra` with medium reasoning effort by default.
 - Labels the evaluated system as `acme-rag-v1`, but does not call that system.
 - Sends each candidate answer through `faithfulness` and `correctness`.
-- Prints each candidate's answer, per-metric scores, overall score, pass/review decision, and any judge-call errors.
+- Prints each candidate's answer, each metric's score and explanation, the overall score, the pass/review decision, and any judge-call errors.
+
+`thinking_effort` controls how much reasoning the judge uses. To read the judge's brief explanation of a score, use the metric's `:reasoning` field.
+
+```ruby
+puts result.details.dig(:faithfulness, :reasoning)
+puts result.details.dig(:correctness, :reasoning)
+```
 
 The candidate inputs are stored as an array:
 
@@ -257,12 +275,14 @@ Sample results:
    answer: It uses recycled nylon ripstop for the shell and recycled polyester for the lining.
 ```
 
-The failures section repeats only the samples that did not pass:
+The failures section shows the judge's explanation for each scored metric on samples that did not pass.
 
 ```text
 Failures below 0.80:
 - Can the Acme Trail Pack be machine-washed?
   scores: overall=0.00 (faithfulness=0.00, correctness=0.00)
+  faithfulness reasoning: The care instructions explicitly rule out machine washing and tumble drying.
+  correctness reasoning: The answer recommends both methods that the reference says to avoid.
 ```
 
 In that case, `overall=0.00` means the answer scored `0.00` for both metrics:

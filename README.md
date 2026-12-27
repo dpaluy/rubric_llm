@@ -8,41 +8,52 @@ Lightweight LLM evaluation framework for Ruby, inspired by [DeepEval](https://gi
 
 Provider-agnostic evaluation with pluggable metrics, statistical A/B comparison, and test framework integration: no Rails, no ActiveRecord, no UI. Works anywhere Ruby runs.
 
-RubricLLM 0.9.0 requires RubyLLM `~> 2.1`, `>= 2.1.1` (>= 2.1.1, < 3.0) and Ruby 3.4 or later. Applications that use RubyLLM 1.x should stay on RubricLLM `0.5.x`.
+RubricLLM 0.10 requires [RubyLLM `~> 2.3`](https://rubygems.org/gems/ruby_llm/versions/2.3.0) (>= 2.3.0, < 3.0) and Ruby 3.4 or later. Applications that use RubyLLM 1.x should stay on RubricLLM `0.5.x`.
 
 ## Installation
 
-Update both gem constraints together:
+If your application persists chats with RubyLLM, check the [Rails upgrade steps](#rails-setup) before updating.
+
+The quick start configures RubyLLM directly. Add both gems to your Gemfile and run `bundle install`.
 
 ```ruby
-gem "rubric_llm", "~> 0.9.0"
-gem "ruby_llm", "~> 2.1", ">= 2.1.1"
+gem "rubric_llm", "~> 0.10.0"
+gem "ruby_llm", "~> 2.3"
 ```
 
-Then resolve both gems together:
+RubricLLM already depends on RubyLLM, so applications that only use RubricLLM can omit the second line.
+
+When upgrading an existing application, update the version constraints above and run the following command.
 
 ```bash
 bundle update rubric_llm ruby_llm
 ```
 
-If the application still has a RubyLLM 1.x constraint, update both constraints before running Bundler. RubyLLM 2.1.1 or later is required: it fixes a fresh-install Faraday dependency resolution problem in 2.1.0.
-
-RubyLLM 2.1's `RubyLLM::Judge` and `RubyLLM::Evaluation` are separate upstream APIs. RubricLLM keeps its own judge, metrics, and reports; this upgrade does not switch evaluation engines.
-
-Or install directly:
+For a direct install with RubyGems, run this command.
 
 ```bash
-gem install rubric_llm --version 0.9.0
+gem install rubric_llm --version "~> 0.10.0"
 ```
 
+RubricLLM uses its own judge, metrics, and reports. RubyLLM's `RubyLLM::Judge` and `RubyLLM::Evaluation` are separate APIs.
+
 ## Quick Start
+
+Set `OPENAI_API_KEY` to use the default judge, [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra) with medium reasoning effort. Each judge call sends the sample to OpenAI and can incur charges.
+
+`RubyLLM.configure` sets the provider credentials. The optional `RubricLLM.configure` block below makes the judge settings explicit. Omit it to use environment variables and gem defaults.
 
 ```ruby
 require "rubric_llm"
 
-RubricLLM.configure do |c|
-  c.judge_model = "gpt-5.5"
-  c.judge_provider = :openai
+RubyLLM.configure do |config|
+  config.openai_api_key = ENV.fetch("OPENAI_API_KEY")
+end
+
+RubricLLM.configure do |config|
+  config.judge_model = "gpt-6.3-astra"
+  config.judge_provider = :openai
+  config.thinking_effort = :medium
 end
 
 result = RubricLLM.evaluate(
@@ -66,23 +77,18 @@ Minitest assertions, see [examples/README.md](examples/README.md).
 
 ### Global
 
+Assigning a value in `RubricLLM.configure` overrides the corresponding environment variable. You can change just the reasoning effort and token budget while keeping the current judge.
+
 ```ruby
-RubricLLM.configure do |c|
-  c.judge_model = "gpt-5.5"           # any model RubyLLM supports
-  c.judge_provider = :openai          # :openai, :anthropic, :gemini, etc.
-  c.temperature = 0.0                 # deterministic scoring (default)
-  c.max_tokens = 4096                 # max tokens for judge response
+RubricLLM.configure do |config|
+  config.thinking_effort = :high
+  config.max_tokens = 8192
 end
 ```
 
 `max_tokens` remains RubricLLM's public setting, and `RUBRIC_MAX_TOKENS` remains its environment variable. RubyLLM 2 maps this shared limit to the selected provider and protocol.
 
-When `temperature` is omitted, RubricLLM reads `RUBRIC_TEMPERATURE` and uses `0.0` when the variable is not set. Before 0.6.0.rc1, an explicit `temperature: nil` selected that environment value or `0.0`; it now means that RubricLLM omits temperature from the provider request, so the provider chooses its default:
-
-```ruby
-RubricLLM::Config.new                  # RUBRIC_TEMPERATURE, otherwise 0.0
-RubricLLM::Config.new(temperature: nil) # omit temperature from the request
-```
+RubricLLM omits `temperature` whenever RubyLLM marks it unsupported, even if you set a value. This includes GPT-6.3 Astra on both OpenAI APIs. For other models, the setting defaults to `RUBRIC_TEMPERATURE` or `0.0`. Use `temperature: nil` to omit it explicitly.
 
 RubyLLM 2 uses the OpenAI Responses protocol by default when the selected model supports it. For an OpenAI-compatible gateway that only accepts Chat Completions, configure RubyLLM before evaluating:
 
@@ -94,25 +100,22 @@ end
 
 Structured output support depends on the selected provider and model. RubricLLM sends its schema when RubyLLM reports structured output support. Otherwise it requests JSON text and validates the response object and score locally. Check the target provider's support before relying on a schema or a specific protocol. See RubyLLM's [upgrade guide](https://rubyllm.com/upgrading/), [request control guide](https://rubyllm.com/chat-request-control/), and [structured output support](https://rubyllm.com/structured-output/).
 
-### Judge Thinking Effort
+### Judge Reasoning Effort
 
-Set `thinking_effort` when using a reasoning model to control the trade-off between judge quality, latency, and cost:
+Set `thinking_effort` globally or per evaluation. The OpenAI `gpt-6.3-astra` judge defaults to `medium`. Other judges leave effort to the provider unless you set it.
+
+For [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort), both OpenAI APIs support `low`, `medium`, `high`, and `xhigh`. Responses also supports `max`. Chat Completions may reject `max`, so use `xhigh` there.
 
 ```ruby
-RubricLLM.configure do |c|
-  c.judge_model = "gpt-6-astra"
-  c.judge_provider = :openai
-  c.temperature = nil
-  c.thinking_effort = :high
-end
+RubricLLM.configure { |c| c.thinking_effort = :high }
 
-# Or configure an individual evaluation:
-config = RubricLLM::Config.new(judge_model: "gpt-6-astra", temperature: nil, thinking_effort: "high")
+config = RubricLLM::Config.new(thinking_effort: "low")
+result = RubricLLM.evaluate(question: "...", answer: "...", config: config)
 ```
 
-RubricLLM passes the value to RubyLLM's [`with_thinking(effort: ...)`](https://rubyllm.com/thinking/). Strings and symbols are accepted. Supported values depend on the model and provider; RubricLLM does not translate values or silently ignore unsupported settings. Request errors are reported as judge errors.
+RubricLLM passes strings and symbols to RubyLLM's [`with_thinking(effort: ...)`](https://rubyllm.com/thinking/). RubyLLM sends `reasoning.effort` to OpenAI Responses and `reasoning_effort` to Chat Completions. Supported values depend on the model and provider.
 
-The default is `nil`: RubricLLM does not call `with_thinking`, so existing RubyLLM and provider behavior is unchanged. This does **not** disable reasoning. An omitted setting reads `RUBRIC_THINKING_EFFORT`; an explicit `thinking_effort: nil` ignores that environment variable. Use `:none` only when the selected model supports it.
+An omitted setting reads `RUBRIC_THINKING_EFFORT` before applying the model default. Explicit `thinking_effort: nil` skips both and lets the provider choose. Reasoning may still occur. Explicit settings carry over when you change judges, so check that the new model accepts the selected effort.
 
 Higher effort does not guarantee better scores. Compare results on your evaluation dataset. For providers that count reasoning tokens toward the output limit, increase `max_tokens` if the default 4,096 tokens leaves too little room for the JSON response.
 
@@ -122,14 +125,16 @@ All config fields can be set via environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RUBRIC_JUDGE_MODEL` | `gpt-4o` | Judge LLM model name |
+| `RUBRIC_JUDGE_MODEL` | `gpt-6.3-astra` | Judge LLM model name |
 | `RUBRIC_JUDGE_PROVIDER` | `openai` | RubyLLM provider |
-| `RUBRIC_TEMPERATURE` | `0.0` | Judge temperature |
-| `RUBRIC_THINKING_EFFORT` | unset | Model-specific reasoning effort, such as `high` |
+| `RUBRIC_TEMPERATURE` | `0.0` | Omitted for models that reject temperature, including GPT-6.3 Astra |
+| `RUBRIC_THINKING_EFFORT` | `medium` for OpenAI `gpt-6.3-astra`, otherwise unset | Judge reasoning effort |
 | `RUBRIC_MAX_TOKENS` | `4096` | Max response tokens |
 | `RUBRIC_MAX_RETRIES` | `2` | Max retries on transient failures |
 | `RUBRIC_RETRY_BASE_DELAY` | `1.0` | Base delay (seconds) for exponential backoff |
 | `RUBRIC_CONCURRENCY` | `1` | Thread pool size for batch evaluation |
+
+**Upgrading from 0.9** — Explicit judge settings take precedence over the new default. Remove or update any `gpt-4o` or `gpt-4.1` pins before [OpenAI retires those models on January 14, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-14-gpt-4-series-model-deprecations). Recheck your score thresholds on representative samples with the new judge.
 
 ```ruby
 # Reads all RUBRIC_* env vars automatically
@@ -150,18 +155,19 @@ report = RubricLLM.evaluate_batch(dataset, config: custom)
 ```ruby
 # config/initializers/rubric_llm.rb
 RubricLLM.configure do |c|
-  c.judge_model = "gpt-5.5"
+  c.judge_model = "gpt-6.3-astra"
   c.judge_provider = :openai
+  c.thinking_effort = :medium
 end
 ```
 
-RubricLLM has no Rails models or database migrations. If the application also uses RubyLLM's Rails persistence, follow RubyLLM's [upgrade guide](https://rubyllm.com/upgrading/) and run its migrations separately.
+RubricLLM has no Rails models or database migrations. If your application uses RubyLLM's Rails persistence, upgrade one release at a time. From RubyLLM 2.1, complete the [2.2 upgrade](https://github.com/crmne/ruby_llm/blob/v2.2.3/docs/_reference/upgrading.md) before following the [2.3 upgrade guide](https://rubyllm.com/upgrading/). Each release includes only its own migration generator.
 
 ### Retries
 
-RubyLLM transport retries and RubricLLM judge retries remain separate. With RubyLLM's default `config.max_retries = 3` and RubricLLM's default `max_retries: 2`, one retryable metric failure can produce up to `(3 + 1) * (2 + 1) = 12` HTTP attempts. Set `RUBRIC_MAX_RETRIES` and `RUBRIC_RETRY_BASE_DELAY` for RubricLLM's layer, and set RubyLLM's `config.max_retries` and related transport settings for its layer. RubricLLM does not combine or redesign these retry layers. RubyLLM 2.1 reuses transport connections for matching settings, including across RubricLLM's outer retries; this does not change the HTTP attempt budgets or share judge conversation history.
+RubyLLM transport retries and RubricLLM judge retries remain separate. With RubyLLM's default `config.max_retries = 3` and RubricLLM's default `max_retries: 2`, one retryable metric failure can produce up to `(3 + 1) * (2 + 1) = 12` HTTP attempts. Set `RUBRIC_MAX_RETRIES` and `RUBRIC_RETRY_BASE_DELAY` for RubricLLM's layer, and set RubyLLM's `config.max_retries` and related transport settings for its layer. RubyLLM reuses connections across retries without sharing judge conversation history.
 
-RubyLLM classifies OpenAI's HTTP 429 `insufficient_quota` response as a rate-limit error, so an exhausted account uses both retry budgets and their delays before the error is returned.
+RubyLLM 2.3 treats OpenAI's HTTP 429 `insufficient_quota` as a [payment error](https://rubyllm.com/upgrading/#a-spent-quota-raises-paymentrequirederror). Both layers stop after the first request. [Retryable responses](https://rubyllm.com/error-handling/) include HTTP 408, ordinary 429 rate limits, 500, 502–504, 520–524, and 529. RubyLLM 2.3 added 408 and 520–524 to this list.
 
 ## Metrics
 
@@ -270,8 +276,8 @@ report.to_json                        # returns JSON string
 Compare two models with statistical significance testing:
 
 ```ruby
-config_a = RubricLLM::Config.new(judge_model: "gpt-5.5")
-config_b = RubricLLM::Config.new(judge_model: "claude-sonnet-4-6")
+config_a = RubricLLM::Config.new(judge_model: "gpt-6.3-astra", judge_provider: :openai)
+config_b = RubricLLM::Config.new(judge_model: "claude-sonnet-4-6", judge_provider: :anthropic)
 
 report_a = RubricLLM.evaluate_batch(dataset, config: config_a)
 report_b = RubricLLM.evaluate_batch(dataset, config: config_b)
@@ -427,8 +433,8 @@ Deep dives live in the [project wiki](https://github.com/dpaluy/rubric_llm/wiki)
 
 ## Requirements
 
-- Ruby >= 3.4
-- [ruby_llm](https://github.com/crmne/ruby_llm) >= 2.1.1, < 3.0 for the current development version
+- Ruby >= 3.4. CI tests Ruby 3.4, 4.0, and 4.1.
+- [ruby_llm](https://rubygems.org/gems/ruby_llm) >= 2.3.0, < 3.0
 - An API key for your chosen LLM provider (set via RubyLLM configuration)
 
 ## Contributing

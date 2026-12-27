@@ -29,7 +29,7 @@ module RubricLLM
     end
 
     def configure
-      new_config = Config.new(**config.to_h)
+      new_config = config.dup
       yield(new_config)
       new_config.validate!
       @config = new_config
@@ -143,7 +143,7 @@ module RubricLLM
     def apply_custom_prompt(config, custom_prompt)
       return config unless custom_prompt
 
-      Config.new(**config.to_h, custom_prompt:)
+      config.dup.tap { |copy| copy.custom_prompt = custom_prompt }
     end
 
     def normalize_sample(sample)
